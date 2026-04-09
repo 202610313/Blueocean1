@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>에코 가디언: 블루 오션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; overflow: hidden; }
+        .ocean-bg {
+            background: linear-gradient(180deg, #4da3ff 0%, #003366 100%);
+            transition: background 2s ease;
+        }
+        .polluted {
+            background: linear-gradient(180deg, #5f6e7a 0%, #2c3e50 100%);
+        }
+        .bubble {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: floatUp 5s infinite ease-in;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            50% { opacity: 0.5; }
+            100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+        }
+        .fish {
+            position: absolute;
+            font-size: 2.5rem;
+            transition: all 1s ease;
+            cursor: pointer;
+            z-index: 5;
+        }
+        .particle {
+            position: absolute;
+            width: 5px;
+            height: 5px;
+            background: #e2e8f0;
+            border-radius: 50%;
+            opacity: 0.4;
+            pointer-events: none;
+        }
+        /* 시각적 시설물 스타일 */
+        .facility {
+            position: absolute;
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: bobbing 3s infinite ease-in-out;
+        }
+        @keyframes bobbing {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .campaign-banner {
+            position: absolute;
+            background: white;
+            color: #1e40af;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 12px;
+            white-space: nowrap;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body class="ocean-bg h-screen text-white select-none">
+    <div id="game-container" class="relative h-full w-full overflow-hidden">
+        
+        <!-- UI 상단 -->
+        <div class="absolute top-0 left-0 w-full p-6 flex justify-between items-start z-50 bg-black bg-opacity-30">
+            <div>
+                <h1 class="text-2xl font-bold mb-1">🌊 에코 가디언: 블루 오션</h1>
+                <p class="text-sm opacity-80">바다의 수호신으로서 예방 시설을 구축하세요.</p>
+            </div>
+            <div class="text-right">
+                <div class="text-xl font-bold">에코 포인트: <span id="points" class="text-yellow-400">0</span> EP</div>
+                <div class="text-sm">정화도: <span id="purity-text">30%</span></div>
+                <div class="w-48 h-4 bg-gray-700 rounded-full mt-2 overflow-hidden border border-white">
+                    <div id="purity-bar" class="h-full bg-blue-400 transition-all duration-500" style="width: 30%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 메인 게임 영역 (바다 및 시설물) -->
+        <div id="ocean-area" class="w-full h-full relative">
+            <!-- 시각적 시설물 레이어 -->
+            <div id="facility-layer" class="absolute inset-0 pointer-events-none"></div>
+        </div>
+
+        <!-- 하단 컨트롤 패널 -->
+        <div class="absolute bottom-0 left-0 w-full p-4 bg-black bg-opacity-50 backdrop-blur-md z-50">
+            <div class="max-w-5xl mx-auto grid grid-cols-4 gap-4">
+                <button onclick="buyUpgrade('filter')" class="group upgrade-btn bg-blue-600 hover:bg-blue-500 p-3 rounded-lg flex flex-col items-center transition active:scale-95">
+                    <span class="text-2xl group-hover:scale-110 transition">⚙️</span>
+                    <span class="text-xs font-bold mt-1">강물 필터</span>
+                    <span class="text-[10px] opacity-90" id="count-filter">보유: 0</span>
+                    <span class="text-[10px] font-bold text-yellow-300" id="price-filter">100 EP</span>
+                </button>
+                <button onclick="buyUpgrade('campaign')" class="group upgrade-btn bg-green-600 hover:bg-green-500 p-3 rounded-lg flex flex-col items-center transition active:scale-95">
+                    <span class="text-2xl group-hover:scale-110 transition">📢</span>
+                    <span class="text-xs font-bold mt-1">인식 캠페인</span>
+                    <span class="text-[10px] opacity-90" id="count-campaign">보유: 0</span>
+                    <span class="text-[10px] font-bold text-yellow-300" id="price-campaign">250 EP</span>
+                </button>
+                <button onclick="buyUpgrade('biotech')" class="group upgrade-btn bg-purple-600 hover:bg-purple-500 p-3 rounded-lg flex flex-col items-center transition active:scale-95">
+                    <span class="text-2xl group-hover:scale-110 transition">🧪</span>
+                    <span class="text-xs font-bold mt-1">생분해 연구</span>
+                    <span class="text-[10px] opacity-90" id="count-biotech">보유: 0</span>
+                    <span class="text-[10px] font-bold text-yellow-300" id="price-biotech">600 EP</span>
+                </button>
+                <button onclick="buyUpgrade('policy')" class="group upgrade-btn bg-red-600 hover:bg-red-500 p-3 rounded-lg flex flex-col items-center transition active:scale-95">
+                    <span class="text-2xl group-hover:scale-110 transition">⚖️</span>
+                    <span class="text-xs font-bold mt-1">금지법 제정</span>
+                    <span class="text-[10px] opacity-90" id="count-policy">보유: 0</span>
+                    <span class="text-[10px] font-bold text-yellow-300" id="price-policy">1500 EP</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 메시지 모달 -->
+        <div id="modal" class="hidden absolute inset-0 bg-black bg-opacity-80 flex items-center justify-center z-[100] p-6">
+            <div class="bg-white text-gray-900 p-8 rounded-2xl max-w-md w-full text-center shadow-2xl">
+                <div id="modal-icon" class="text-6xl mb-4">🏆</div>
+                <h2 id="modal-title" class="text-3xl font-bold mb-4 text-blue-600">정화 완료!</h2>
+                <p id="modal-desc" class="mb-6 leading-relaxed text-gray-600 text-lg"></p>
+                <button onclick="location.reload()" class="bg-blue-600 text-white px-10 py-3 rounded-full font-bold hover:bg-blue-700 transition shadow-lg">다시 시작하기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 게임 상태
+        const state = {
+            points: 0,
+            purity: 30,
+            upgrades: {
+                filter: { count: 0, price: 100, effect: 0.15, emoji: '🏗️' },
+                campaign: { count: 0, price: 250, effect: 0.4, emoji: '🎈' },
+                biotech: { count: 0, price: 600, effect: 1.0, emoji: '🔬' },
+                policy: { count: 0, price: 1500, effect: 3.0, emoji: '🏛️' }
+            },
+            isGameOver: false
+        };
+
+        const ocean = document.getElementById('ocean-area');
+        const facilityLayer = document.getElementById('facility-layer');
+        const pointsEl = document.getElementById('points');
+        const purityText = document.getElementById('purity-text');
+        const purityBar = document.getElementById('purity-bar');
+        const modal = document.getElementById('modal');
+
+        // 배경 애니메이션
+        function createBubbles() {
+            for (let i = 0; i < 15; i++) {
+                const b = document.createElement('div');
+                b.className = 'bubble';
+                const size = Math.random() * 25 + 5;
+                b.style.width = `${size}px`;
+                b.style.height = `${size}px`;
+                b.style.left = `${Math.random() * 100}vw`;
+                b.style.animationDelay = `${Math.random() * 5}s`;
+                ocean.appendChild(b);
+            }
+        }
+
+        // 물고기 생성 (포인트 획득용)
+        const fishEmojis = ['🐟', '🐠', '🐡', '🦑', '🐢', '🐬', '🐳', '🐋'];
+        function spawnFish() {
+            if (state.isGameOver) return;
+            const fish = document.createElement('div');
+            fish.className = 'fish';
+            fish.innerText = fishEmojis[Math.floor(Math.random() * fishEmojis.length)];
+            fish.style.top = `${Math.random() * 50 + 20}%`;
+            fish.style.left = `-100px`;
+            ocean.appendChild(fish);
+
+            const duration = Math.random() * 8000 + 7000;
+            const anim = fish.animate([
+                { left: '-100px', transform: 'scaleX(1)' },
+                { left: '110%', transform: 'scaleX(1)' }
+            ], { duration: duration });
+
+            fish.onclick = (e) => {
+                const gain = Math.floor(10 + (state.purity / 5));
+                state.points += gain;
+                showFloatingText(e.clientX, e.clientY, `+${gain} EP`);
+                updateUI();
+                
+                // 클릭 효과
+                fish.style.transform = 'scale(1.8) rotate(20deg)';
+                fish.style.opacity = '0';
+                setTimeout(() => fish.remove(), 200);
+            };
+
+            anim.onfinish = () => fish.remove();
+        }
+
+        // 포인트 획득 시각화
+        function showFloatingText(x, y, text) {
+            const el = document.createElement('div');
+            el.className = 'absolute font-bold text-yellow-300 pointer-events-none z-[60] text-xl drop-shadow-md';
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.innerText = text;
+            document.body.appendChild(el);
+            
+            el.animate([
+                { transform: 'translateY(0) scale(1)', opacity: 1 },
+                { transform: 'translateY(-80px) scale(1.2)', opacity: 0 }
+            ], { duration: 1000, easing: 'ease-out' }).onfinish = () => el.remove();
+        }
+
+        // 업그레이드 시각화 시설물 추가
+        function addFacilityVisual(type) {
+            const upgrade = state.upgrades[type];
+            const div = document.createElement('div');
+            div.className = 'facility';
+            
+            let x, y, content;
+            
+            switch(type) {
+                case 'filter':
+                    x = Math.random() * 90 + 5;
+                    y = Math.random() * 15 + 10; // 화면 상단 (강물 유입구 근처 느낌)
+                    content = `<div class="text-4xl">🏗️</div><div class="text-[8px] bg-blue-800 px-1 rounded">FILTER</div>`;
+                    break;
+                case 'campaign':
+                    x = Math.random() * 80 + 10;
+                    y = Math.random() * 20 + 30;
+                    const msgs = ["NO PLASTIC", "SAVE SEA", "CLEAN UP", "ECO LIFE"];
+                    const msg = msgs[Math.floor(Math.random() * msgs.length)];
+                    content = `<div class="text-3xl">🎈</div><div class="campaign-banner">${msg}</div>`;
+                    break;
+                case 'biotech':
+                    x = Math.random() * 80 + 10;
+                    y = Math.random() * 30 + 50;
+                    content = `<div class="text-5xl">🔬</div><div class="text-[10px] text-center font-bold">LAB-${upgrade.count}</div>`;
+                    break;
+                case 'policy':
+                    x = Math.random() * 70 + 15;
+                    y = Math.random() * 20 + 75;
+                    content = `<div class="text-6xl opacity-80">🏛️</div>`;
+                    break;
+            }
+
+            div.style.left = `${x}%`;
+            div.style.top = `${y}%`;
+            div.innerHTML = content;
+            div.style.animationDelay = `${Math.random() * 2}s`;
+            facilityLayer.appendChild(div);
+
+            // 생성 효과
+            div.animate([
+                { transform: 'scale(0) rotate(-45deg)', opacity: 0 },
+                { transform: 'scale(1) rotate(0)', opacity: 1 }
+            ], { duration: 500, easing: 'ease-out' });
+        }
+
+        // 업그레이드 구매
+        function buyUpgrade(type) {
+            const upgrade = state.upgrades[type];
+            if (state.points >= upgrade.price) {
+                state.points -= upgrade.price;
+                upgrade.count++;
+                
+                // 시각적 요소 추가
+                addFacilityVisual(type);
+                
+                // 가격 상승
+                upgrade.price = Math.floor(upgrade.price * 1.5);
+                updateUI();
+                
+                // 구매 알림
+                showFloatingText(window.innerWidth / 2, window.innerHeight - 150, `시설 구축 완료!`);
+            } else {
+                showFloatingText(window.innerWidth / 2, window.innerHeight - 150, `EP가 더 필요합니다!`);
+            }
+        }
+
+        // UI 업데이트
+        function updateUI() {
+            pointsEl.innerText = Math.floor(state.points).toLocaleString();
+            purityText.innerText = `${state.purity.toFixed(1)}%`;
+            purityBar.style.width = `${state.purity}%`;
+            
+            // 오염도에 따른 배경색 및 분위기 변화
+            if (state.purity < 45) {
+                document.body.classList.add('polluted');
+            } else {
+                document.body.classList.remove('polluted');
+            }
+
+            // 버튼 정보 갱신
+            for (let key in state.upgrades) {
+                document.getElementById(`price-${key}`).innerText = `${state.upgrades[key].price.toLocaleString()} EP`;
+                document.getElementById(`count-${key}`).innerText = `보유: ${state.upgrades[key].count}`;
+            }
+
+            // 승리 체크
+            if (state.purity >= 100 && !state.isGameOver) {
+                state.purity = 100;
+                winGame();
+            }
+        }
+
+        // 매초 정화 연산
+        function processPurity() {
+            if (state.isGameOver) return;
+            
+            let totalEffect = 0;
+            for (let key in state.upgrades) {
+                totalEffect += state.upgrades[key].count * state.upgrades[key].effect;
+            }
+            
+            // 자연적 오염 속도 (시설이 없으면 하락)
+            const decay = 0.2;
+            state.purity += (totalEffect - decay);
+            
+            if (state.purity < 0) state.purity = 0;
+            if (state.purity > 100) state.purity = 100;
+            
+            updateUI();
+        }
+
+        // 미세플라스틱 입자 (정화도에 반비례)
+        function updateParticles() {
+            const particles = document.querySelectorAll('.particle');
+            const targetCount = Math.max(0, Math.floor((100 - state.purity) / 1.5));
+            
+            if (particles.length < targetCount) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.top = `${Math.random() * 100}%`;
+                p.style.left = `${Math.random() * 100}%`;
+                ocean.appendChild(p);
+            } else if (particles.length > targetCount && particles.length > 0) {
+                particles[0].remove();
+            }
+        }
+
+        function winGame() {
+            state.isGameOver = true;
+            modal.classList.remove('hidden');
+            document.getElementById('modal-desc').innerText = 
+                `총 ${Math.floor(state.points).toLocaleString()} 포인트를 모아 완벽한 바다를 만드셨습니다. 수호신님의 예방 활동 덕분에 더 이상 미세플라스틱이 유입되지 않습니다!`;
+        }
+
+        // 실행
+        window.onload = () => {
+            createBubbles();
+            setInterval(spawnFish, 1200);
+            setInterval(processPurity, 1000);
+            setInterval(updateParticles, 300);
+            updateUI();
+        };
+    </script>
+</body>
+</html>
